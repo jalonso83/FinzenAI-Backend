@@ -1013,10 +1013,9 @@ export class AdminService {
    *    Las renovaciones automáticas de presupuestos se excluyen por continuidad
    *    de fechas; quien borra uno y lo rehace igual a mano también queda fuera.
    */
-  static async usuariosActivosDesglose(from: Date, to: Date): Promise<{
-    conAccionPropia: number; soloAutomatico: number; activos: number;
-  }> {
-    const rows = await prisma.$queryRawUnsafe<{ propia: bigint; auto: bigint }[]>(`
+  // CTE compartido (propia / auto, parámetros $1 = from, $2 = to). Lo usan el
+  // conteo de activos y el cruce con aperturas, para que no se separen.
+  private static readonly ACTIVOS_CTE = `
       WITH propia AS (
         SELECT "userId" FROM transactions
          WHERE "createdAt" >= $1 AND "createdAt" <= $2
@@ -1064,12 +1063,89 @@ export class AdminService {
            AND t."createdAt" >= $1 AND t."createdAt" <= $2
            AND NOT EXISTS (SELECT 1 FROM propia p WHERE p."userId" = t."userId")
       )
+  `;
+
+  static async usuariosActivosDesglose(from: Date, to: Date): Promise<{
+    conAccionPropia: number; soloAutomatico: number; activos: number;
+  }> {
+    const rows = await prisma.$queryRawUnsafe<{ propia: bigint; auto: bigint }[]>(`
+      ${AdminService.ACTIVOS_CTE}
       SELECT (SELECT COUNT(*) FROM propia)::bigint AS propia,
              (SELECT COUNT(*) FROM auto)::bigint AS auto
     `, from, to);
     const conAccionPropia = Number(rows[0]?.propia ?? 0);
     const soloAutomatico = Number(rows[0]?.auto ?? 0);
     return { conAccionPropia, soloAutomatico, activos: conAccionPropia + soloAutomatico };
+  }
+
+  // ─── APERTURAS DE LA APP (desde 2026-11-29) ──────────────
+  // Tabla app_open_days: una fila por usuario y día RD con al menos una
+  // apertura (arranque en frío; volver desde segundo plano no cuenta).
+  static readonly APERTURAS_DESDE = '2026-11-29';
+
+  /**
+   * Aperturas del período, en total y cruzadas con los dos grupos de activos.
+   * Responde "¿quien solo usa Gastos en automático entra a revisar?".
+   *  - abrieron: usuarios con ≥1 día con apertura en el período.
+   *  - diasPromedio: días con apertura por usuario que abrió (sobre los que abrieron).
+   * Antes de APERTURAS_DESDE no hay datos: un rango anterior da 0, no "nadie abrió".
+   */
+  static async aperturasApp(from: Date, to: Date): Promise<{
+    desde: string;
+    primerDiaConDatos: string | null;
+    abrieron: number;
+    diasPromedio: number;
+    conAccionPropia: { total: number; abrieron: number; diasPromedio: number };
+    soloAutomatico: { total: number; abrieron: number; diasPromedio: number };
+  }> {
+    const rows = await prisma.$queryRawUnsafe<{
+      grupo: string; total: bigint; abrieron: bigint; dias: bigint;
+    }[]>(`
+      ${AdminService.ACTIVOS_CTE},
+      opens AS (
+        SELECT "userId", COUNT(*)::bigint AS dias
+          FROM app_open_days
+         WHERE "date" >= ($1::timestamptz AT TIME ZONE 'America/Santo_Domingo')::date
+           AND "date" <= ($2::timestamptz AT TIME ZONE 'America/Santo_Domingo')::date
+         GROUP BY "userId"
+      ),
+      grupos AS (
+        SELECT 'todos'::text AS grupo, o."userId" FROM opens o
+        UNION ALL SELECT 'propia', p."userId" FROM propia p
+        UNION ALL SELECT 'auto', a."userId" FROM auto a
+      )
+      SELECT g.grupo,
+             COUNT(*)::bigint AS total,
+             COUNT(o."userId")::bigint AS abrieron,
+             COALESCE(SUM(o.dias), 0)::bigint AS dias
+        FROM grupos g
+        LEFT JOIN opens o ON o."userId" = g."userId"
+       GROUP BY g.grupo
+    `, from, to);
+
+    const primer = await prisma.$queryRawUnsafe<{ d: string | null }[]>(
+      `SELECT to_char(MIN("date"), 'YYYY-MM-DD') AS d FROM app_open_days`,
+    );
+
+    const get = (g: string) => {
+      const r = rows.find((x) => x.grupo === g);
+      const total = Number(r?.total ?? 0);
+      const abrieron = Number(r?.abrieron ?? 0);
+      const dias = Number(r?.dias ?? 0);
+      return { total, abrieron, diasPromedio: abrieron > 0 ? Math.round((dias / abrieron) * 10) / 10 : 0 };
+    };
+    const todos = get('todos');
+    const propia = get('propia');
+    const auto = get('auto');
+
+    return {
+      desde: AdminService.APERTURAS_DESDE,
+      primerDiaConDatos: primer[0]?.d ?? null,
+      abrieron: todos.abrieron,
+      diasPromedio: todos.diasPromedio,
+      conAccionPropia: propia,
+      soloAutomatico: auto,
+    };
   }
 
   // ─── ENGAGEMENT ──────────────────────────────────────────
@@ -1489,6 +1565,12 @@ export class AdminService {
         soloAutomatico: activeUsersWithTx.soloAutomatico,
       },
       activeUsersDefinitionSince: AdminService.ACTIVOS_DEFINICION_DESDE,
+      // Aperturas de la app (desde 2026-11-29), cruzadas con los grupos de activos.
+      // Si la medición falla, se omite (la landing lo trata como opcional) en vez de tumbar la pestaña.
+      appOpens: await AdminService.aperturasApp(from, to).catch((err) => {
+        logger.error('[Admin] Error calculando aperturas de la app:', err);
+        return undefined;
+      }),
       zenioActiveUsers,
       zenioAdoptionRate,
       zenioRealAdoptionRate,

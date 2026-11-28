@@ -46,6 +46,12 @@ export const getAgentKpis = async (req: Request, res: Response) => {
     // Usuarios activos (definición desde 2026-11-24): dos grupos excluyentes que
     // suman `activos`. Mismo cálculo que el tablero (Engagement).
     const activos = await AdminService.usuariosActivosDesglose(pulse.period.from, pulse.period.to);
+    // Aperturas de la app (desde 2026-11-29) cruzadas con esos dos grupos.
+    // Si falla, el export sale sin este bloque (app_opens: null) en vez de dar 500.
+    const aperturas = await AdminService.aperturasApp(pulse.period.from, pulse.period.to).catch((err) => {
+      logger.error('[Agent] Error calculando aperturas de la app:', err);
+      return null;
+    });
 
     // Campañas enviadas dentro del período (últimas 20) con su medición causal.
     const sentBroadcasts = await prisma.broadcast.findMany({
@@ -96,6 +102,24 @@ export const getAgentKpis = async (req: Request, res: Response) => {
           solo_automatico: activos.soloAutomatico,
           activos: activos.activos,
           definicion_desde: AdminService.ACTIVOS_DEFINICION_DESDE,
+        },
+        // Días con ≥1 apertura (arranque en frío; volver desde segundo plano no
+        // cuenta). Sin datos antes de `datos_desde`: un período anterior da 0.
+        app_opens: aperturas && {
+          datos_desde: aperturas.desde,
+          primer_dia_con_datos: aperturas.primerDiaConDatos,
+          usuarios_que_abrieron: aperturas.abrieron,
+          dias_promedio: aperturas.diasPromedio,
+          con_accion_propia: {
+            total: aperturas.conAccionPropia.total,
+            abrieron: aperturas.conAccionPropia.abrieron,
+            dias_promedio: aperturas.conAccionPropia.diasPromedio,
+          },
+          solo_automatico: {
+            total: aperturas.soloAutomatico.total,
+            abrieron: aperturas.soloAutomatico.abrieron,
+            dias_promedio: aperturas.soloAutomatico.diasPromedio,
+          },
         },
       },
       revenue: {

@@ -16,6 +16,7 @@ import { planQueConcedeElTrial, duracionTrialDias, elTrialArrancaSolo } from '..
 
 import { logger } from '../utils/logger';
 import { registrarCodigoDeRegistro } from '../services/sharedService';
+import { verifyAppleIdentityToken, revokeAppleWithAuthorizationCode } from '../lib/appleAuth';
 
 /**
  * Valida que el dominio del email tenga MX records configurados.
@@ -1419,6 +1420,8 @@ export const updateProfile = async (req: Request, res: Response) => {
  * Elimina la cuenta del usuario y todos sus datos.
  * Confirmación:
  *  - Cuenta con contraseña → body { password }.
+ *  - Cuenta Apple sin contraseña desde iOS → body { appleIdentityToken, appleAuthorizationCode }
+ *    (Face ID). Se verifica que sea el mismo Apple ID y se revoca el acceso.
  *  - Cuenta Google/Apple sin contraseña → body { confirmation: "ELIMINAR" }.
  * Los fallos de confirmación responden 400 (nunca 401): las apps toman
  * cualquier 401 como sesión vencida y cierran la sesión. `error` y `message`
@@ -1433,7 +1436,8 @@ export const deleteAccount = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized', message: 'Usuario no autenticado' });
     }
 
-    const { password, confirmation } = req.body ?? {};
+    const { password, confirmation, appleIdentityToken, appleAuthorizationCode } = req.body ?? {};
+    let codigoAppleParaRevocar: string | null = null;
 
     // Verificar que el usuario existe
     const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -1452,6 +1456,27 @@ export const deleteAccount = async (req: Request, res: Response) => {
       if (!isPasswordValid) {
         return rechazar('INVALID_PASSWORD', 'La contraseña es incorrecta');
       }
+    } else if (appleIdentityToken !== undefined) {
+      // Cuenta Apple confirmando con Face ID (app iOS): el identityToken prueba
+      // que es el mismo Apple ID de la cuenta; el authorizationCode sirve para
+      // revocar el acceso de "Iniciar sesión con Apple" (exigido por Apple).
+      if (!user.appleSub) {
+        return rechazar('APPLE_NOT_LINKED', `Tu cuenta no está vinculada a Apple. Escribe ${PALABRA_CONFIRMAR_ELIMINACION} para confirmar.`);
+      }
+      let appleSub: string;
+      try {
+        if (typeof appleIdentityToken !== 'string' || !appleIdentityToken) throw new Error('identityToken vacío');
+        appleSub = (await verifyAppleIdentityToken(appleIdentityToken)).sub;
+      } catch (err: any) {
+        logger.error(`[DeleteAccount] identityToken de Apple inválido para ${userId}: ${err?.message ?? err}`);
+        return rechazar('APPLE_INVALID', 'No pudimos verificar tu Apple ID. Inténtalo de nuevo.');
+      }
+      if (appleSub !== user.appleSub) {
+        return rechazar('APPLE_MISMATCH', 'Ese Apple ID no es el de tu cuenta. Usa el mismo con el que te registraste.');
+      }
+      if (typeof appleAuthorizationCode === 'string' && appleAuthorizationCode) {
+        codigoAppleParaRevocar = appleAuthorizationCode;
+      }
     } else {
       // Cuenta creada con Google/Apple: no hay contraseña que pedir.
       if (confirmation === undefined) {
@@ -1465,6 +1490,15 @@ export const deleteAccount = async (req: Request, res: Response) => {
         && confirmation.trim().toUpperCase() === PALABRA_CONFIRMAR_ELIMINACION;
       if (!ok) {
         return rechazar('CONFIRMATION_REQUIRED', `Escribe ${PALABRA_CONFIRMAR_ELIMINACION} para confirmar.`);
+      }
+    }
+
+    // Revocar el acceso de Apple ANTES de borrar (si falla, se borra igual:
+    // nunca dejamos a alguien sin poder eliminar su cuenta por culpa de Apple).
+    if (codigoAppleParaRevocar) {
+      const revocado = await revokeAppleWithAuthorizationCode(codigoAppleParaRevocar).catch(() => false);
+      if (!revocado) {
+        logger.error(`[DeleteAccount] No se pudo revocar el acceso de Apple de ${userId}; la cuenta se elimina igual.`);
       }
     }
 

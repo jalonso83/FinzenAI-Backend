@@ -142,12 +142,27 @@ export const getFeatures = async (req: Request, res: Response) => {
  * Señal de entrada para el experimento H10 (onboarding no bloqueante): la variante
  * entra SIN completar onboarding, así que onboardingCompleted no sirve como señal.
  * Idempotente: solo escribe si firstAppEntryAt está en NULL (no pisa la primera vez).
+ * Desde 2026-11-29 además suma la apertura del día en app_open_days (métrica de
+ * aperturas por usuario; ver AdminService.aperturasApp).
  */
 export const markAppEntered = async (req: Request, res: Response) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized', message: 'Usuario no autenticado' });
+    }
+
+    // Apertura del día (tabla app_open_days). Best-effort: si falla, la entrada
+    // sigue su curso; la medición no puede romper el arranque de la app.
+    try {
+      await prisma.$executeRaw`
+        INSERT INTO app_open_days ("userId", "date", "opens", "firstAt", "lastAt")
+        VALUES (${userId}, (now() AT TIME ZONE 'America/Santo_Domingo')::date, 1, now(), now())
+        ON CONFLICT ("userId", "date")
+        DO UPDATE SET "opens" = app_open_days."opens" + 1, "lastAt" = now()
+      `;
+    } catch (err) {
+      logger.error('[Config] Error registrando apertura del día:', err);
     }
 
     // Señal de entrada (idempotente: solo la primera vez).

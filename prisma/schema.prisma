@@ -126,6 +126,9 @@ model User {
   userModelUsage   UserModelUsage[]
   openAIDailyUsage OpenAIDailyUsage[]
 
+  // Días en que abrió la app (una fila por día RD). Ver AppOpenDay.
+  appOpenDays AppOpenDay[]
+
   // Marketing Attribution (tablas separadas, no agrega columnas a users)
   attribution       UserAttribution?
   attributionEvents AttributionEvent[]
@@ -1546,6 +1549,24 @@ model OpenAIDailyUsage {
   @@index([userId, date])
   @@index([date])
   @@map("openai_daily_usage")
+}
+
+// Aperturas de la app (desde 2026-11-29). Una fila por usuario y día RD; la
+// escribe POST /config/app-entered, que las apps llaman al cargar el Inicio
+// (arranque en frío). Volver desde segundo plano NO llama, así que `opens` es
+// un mínimo: la métrica fiable es "días con al menos una apertura".
+model AppOpenDay {
+  userId  String
+  date    DateTime @db.Date // día en hora de RD (America/Santo_Domingo)
+  opens   Int      @default(1)
+  firstAt DateTime @default(now())
+  lastAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
+  @@index([date])
+  @@map("app_open_days")
 }
 
 // ─── Marketing Attribution ────────────────────────────────────────────
