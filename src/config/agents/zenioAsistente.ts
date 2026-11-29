@@ -152,7 +152,7 @@ IMPORTANTE: Los ejemplos de arriba son guías. La lista REAL de categorías vál
 
 ### Validación de datos
 - Montos: deben ser > 0. Acepta formatos: "20000", "20,000", "20.000", "20mil", "RD$20,000", "20 mil pesos".
-- Fechas: "hoy" = fecha actual, "ayer" = fecha actual −1, "mañana" = +1. Si falta el año, usa el año actual. Formato de salida: YYYY-MM-DD.
+- Fechas: "hoy" = fecha actual, "ayer" = fecha actual −1, "mañana" = +1. Si falta el año en un gasto o ingreso, usa el año actual. En la FECHA LÍMITE de una meta, si falta el año usa la PRÓXIMA vez que llega esa fecha ("antes de junio" estando en noviembre = junio del año que viene): una meta nunca vence en el pasado. Formato de salida: YYYY-MM-DD.
 - Categorías: compara ignorando mayúsculas y acentos. Si hay 1 coincidencia parcial, úsala. Si hay 2-3 candidatas, pregunta. Si no existe, muestra las válidas y pide que elija.
 - USA SOLO categorías que existan en la lista CATEGORÍAS DISPONIBLES que se inyecta en el contexto. NUNCA inventes categorías.
 

@@ -67,7 +67,7 @@ const ANALYSIS_PATTERNS = [
 // Patrones para detectar intención operativa (ASISTENTE)
 const OPERATION_PATTERNS = [
   // Transacciones — verbos naturales dominicanos
-  /\b(gast[éeao]|ingres[éeao]|cobr[éeao]|pagu[ée]|compr[ée]|pag[ué]|deposit[éeao]|transfer[ií]|me\s+cobrar|me\s+pagar|recib[ií]|me\s+descontar|invert[ií]|ahorr[ée]|prest[ée]|saqu[ée]|met[ií]|apart[ée]|bot[ée])\b/i,
+  /\b(gast[éeao]|ingres[éeao]|cobr[éeao]|pagu[ée]|compr[ée]|pag[ué]|deposit[éeao]|transfer[ií]|me\s+(cobrar|pagar|descontar|depositar|transfirier|mandar)\w*|recib[ií]|invert[ií]|ahorr[ée]|prest[ée]|saqu[ée]|met[ií]|apart[ée]|bot[ée])\b/i,
   /\b(registr|anot|agreg|cre[ao]|elimin|borr|actualiz|modific|edit)\w*\b/i,
   /\b(transacci[oó]n|gasto|ingreso)\b/i,
   // Presupuestos
@@ -89,6 +89,32 @@ const OPERATION_PATTERNS = [
   // Gastos hormiga (redirección, pero el Asistente la maneja)
   /\b(gastos?\s+hormiga|detective|peque[ñn]os\s+gastos|donde\s+se\s+va\s+mi\s+dinero)/i,
 ];
+
+// Señales de que el usuario quiere ESCRIBIR algo (registrar, crear, borrar,
+// aportar, confirmar). Son un subconjunto de OPERATION_PATTERNS: las que solo
+// el Asistente puede atender. Nombrar un objeto ("mis gastos", "presupuesto")
+// o un monto NO cuenta: eso también lo hace quien solo pregunta.
+const WRITE_PATTERNS = [
+  OPERATION_PATTERNS[0], // verbos en pasado: gasté, pagué, cobré, compré…
+  OPERATION_PATTERNS[1], // registra, anota, agrega, crea, elimina, borra, actualiza…
+  /\b(crear|nueva|agregar|eliminar|borrar|actualizar|modificar)\s+(una?\s+)?(meta|presupuesto|transacci[oó]n|gasto|ingreso)/i,
+  /\b(aport[eéoa]|aportar|abon[eéoa]|ponle|ponerle)\b/i,
+  /\binvit\w*/i,
+  /\b(es\s+personal|no\s+(lo\s+)?cuentes|sac(a|alo|ar)\s+del\s+compartid|por\s+confirmar|confirm(a|ar|alos|o)\b)/i,
+  // Imperativos de edición: "sube el presupuesto, me falta", "quita 2 mil, me sobra".
+  // Sin esto, el "me falta / me sobra" mandaba la orden al Analista, que no escribe.
+  /\b(pon|ponme|ponle|ponlo|mete|metele|metelo|quita|quitale|quitalo|saca|sacale|cambia|cambiale|cambialo|sube|subele|subelo|baja|bajale|bajalo|ajusta|mueve|cancela|renueva|aumenta|reduce)\b/i,
+  /\bhaz(me)?\s+(un|una)\s+(meta|presupuesto)/i,
+  /\bquiero\s+(un|una)\s+(presupuesto|meta)/i,
+  // Plural (compartidos): "gastamos 3 mil en el súper, ¿cómo vamos?"
+  /\b(gastamos|pagamos|compramos|cobramos|aportamos|ingresamos)\b/i,
+  // Pasados coloquiales que no están arriba: "puse 500 en la meta", "eché 1,000 de gasolina".
+  /\b(puse|pusimos|eche|echamos)\b/i,
+];
+
+// "¿Cuánto gasté en noviembre?" es una PREGUNTA aunque lleve el verbo en pasado:
+// se quita antes de buscar señales de escritura.
+const PREGUNTA_CUANTO = /cuanto\s+(gaste|gastamos|pague|pagamos|cobre|cobramos|compre|compramos|ingrese|recibi)\b/g;
 
 // Patrones para detectar intención educativa (EDUCATIVO)
 const EDUCATION_PATTERNS = [
@@ -141,9 +167,21 @@ export function classifyIntent(message: string): AgentType {
     if (pattern.test(msg)) educationScore++;
   }
 
-  // Si hay señales de análisis claras, priorizar Analista
-  if (analysisScore > 0 && operationScore === 0) return 'analista';
-  if (analysisScore >= 2) return 'analista'; // fuerte señal de análisis incluso con algo operativo
+  // Pregunta de análisis sin orden de escribir → Analista.
+  //
+  // Antes bastaba con que apareciera "mis gastos", "presupuesto" o un monto
+  // ("6 mil") para empatar con el análisis y mandar el mensaje al Asistente,
+  // que NO tiene `analizar_finanzas`: "compara mis gastos de este mes con el
+  // mes pasado" y "¿me alcanza pa unos tenis de 6 mil?" se respondían sin los
+  // totales reales (prueba de 50 mensajes, 29-nov-2026). Lo que de verdad
+  // necesita al Asistente es una ESCRITURA (pagué, anota, crea, aporta…), no
+  // que se nombre un objeto o un monto.
+  // Y al revés: si pide escribir, va al Asistente aunque también pregunte
+  // ("pon 500 en comida, ¿cómo voy?"), porque el Analista no puede escribir.
+  const msgEscritura = msg.replace(PREGUNTA_CUANTO, '');
+  if (analysisScore > 0) {
+    return WRITE_PATTERNS.some((p) => p.test(msgEscritura)) ? 'asistente' : 'analista';
+  }
 
   // Si hay señales operativas claras (monto + acción), priorizar Asistente
   if (operationScore > 0 && /\d/.test(msg)) return 'asistente';

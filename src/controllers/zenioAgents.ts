@@ -84,6 +84,37 @@ function reemplazarExpresionesTemporalesPorFecha(message: string): string {
   return result;
 }
 
+/**
+ * Fecha límite de una meta: nunca en el pasado.
+ *
+ * Cuando el usuario dice un mes sin año ("antes de junio", "pa agosto") el
+ * modelo ponía el año en curso, y en noviembre eso es una fecha ya vencida
+ * (prueba de 50 mensajes, 29-nov-2026: "2026-06-01", "2026-08-31"). La meta
+ * se guardaba vencida y la respuesta decía "¡Listo!". Aquí se corrige sin
+ * depender del modelo: si la fecha ya pasó, se mueve al año siguiente (las
+ * veces que haga falta). Devuelve `ajustada` para que el modelo se lo diga.
+ */
+export function fechaLimiteMetaFutura(dueDate: string): { fecha: string; ajustada: boolean } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dueDate || '').trim());
+  if (!m) return null;
+  const ahora = new Date();
+  const fechaRD = new Date(ahora.getTime() + ahora.getTimezoneOffset() * 60000 - 4 * 60 * 60 * 1000);
+  const hoy = fechaRD.toISOString().split('T')[0];
+  let anio = Number(m[1]);
+  const mes = m[2];
+  let dia = m[3];
+  let fecha = `${anio}-${mes}-${dia}`;
+  let ajustada = false;
+  while (fecha < hoy) {
+    anio++;
+    ajustada = true;
+    // 29-feb en un año no bisiesto → 28-feb
+    if (mes === '02' && dia === '29' && !(anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0))) dia = '28';
+    fecha = `${anio}-${mes}-${dia}`;
+  }
+  return { fecha, ajustada };
+}
+
 // =============================================
 // VALIDACIÓN DE CATEGORÍAS
 // =============================================
@@ -759,6 +790,8 @@ async function handleGoal(args: any, userId: string, categories?: any[], mensaje
       }
 
       const monthlyValue = parseFloat(goal_data.monthly_value || '0');
+      const limite = goal_data.due_date ? fechaLimiteMetaFutura(goal_data.due_date) : null;
+      if (limite) goal_data.due_date = limite.fecha;
       const goal = await prisma.goal.create({
         data: {
           userId, name: goal_data.name || 'Meta de ahorro',
@@ -772,7 +805,8 @@ async function handleGoal(args: any, userId: string, categories?: any[], mensaje
         },
         include: { category: { select: { id: true, name: true, icon: true, type: true } } },
       });
-      return { success: true, message: `Meta creada: ${goal.name} por RD$${goal.targetAmount.toLocaleString('es-DO')}`, goal, action: 'goal_created' };
+      const notaFecha = limite?.ajustada ? ` Fecha límite: ${limite.fecha} (la fecha indicada ya había pasado; díselo al usuario con la fecha nueva en lenguaje natural).` : '';
+      return { success: true, message: `Meta creada: ${goal.name} por RD$${goal.targetAmount.toLocaleString('es-DO')}.${notaFecha}`, goal, action: 'goal_created' };
     }
     case 'list': {
       const goals = await prisma.goal.findMany({
@@ -815,7 +849,11 @@ async function handleGoal(args: any, userId: string, categories?: any[], mensaje
       const updateData: any = {};
       if (goal_data.name) updateData.name = goal_data.name;
       if (goal_data.target_amount) updateData.targetAmount = parseFloat(goal_data.target_amount);
-      if (goal_data.due_date) updateData.targetDate = new Date(goal_data.due_date);
+      let limiteUpd: { fecha: string; ajustada: boolean } | null = null;
+      if (goal_data.due_date) {
+        limiteUpd = fechaLimiteMetaFutura(goal_data.due_date);
+        updateData.targetDate = new Date(limiteUpd ? limiteUpd.fecha : goal_data.due_date);
+      }
       if (goal_data.description) updateData.description = goal_data.description;
       if (goal_data.priority) updateData.priority = goal_data.priority.toLowerCase();
       if (goal_data.category) {
@@ -834,7 +872,8 @@ async function handleGoal(args: any, userId: string, categories?: any[], mensaje
       }
 
       const updated = await prisma.goal.update({ where: { id: candidates[0].id }, data: updateData, include: { category: { select: { id: true, name: true, icon: true, type: true } } } });
-      return { success: true, message: 'Meta actualizada.', goal: updated, action: 'goal_updated' };
+      const notaFechaUpd = limiteUpd?.ajustada ? ` Fecha límite: ${limiteUpd.fecha} (la fecha indicada ya había pasado; díselo al usuario con la fecha nueva en lenguaje natural).` : '';
+      return { success: true, message: `Meta actualizada.${notaFechaUpd}`, goal: updated, action: 'goal_updated' };
     }
     case 'delete': {
       const { criterios_identificacion } = args;

@@ -290,7 +290,7 @@ export const ZENIO_FUNCTION_TOOLS = [
             due_date: {
               type: 'string',
               format: 'date',
-              description: 'Fecha límite para lograr la meta (YYYY-MM-DD)',
+              description: 'Fecha límite para lograr la meta (YYYY-MM-DD). Siempre en el futuro: si el usuario dice un mes sin año, usa la próxima vez que llega ese mes.',
             },
             monthly_type: {
               type: 'string',
