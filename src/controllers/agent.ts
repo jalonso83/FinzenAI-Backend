@@ -46,7 +46,7 @@ export const getAgentKpis = async (req: Request, res: Response) => {
     // Usuarios activos (definición desde 2026-11-24): dos grupos excluyentes que
     // suman `activos`. Mismo cálculo que el tablero (Engagement).
     const activos = await AdminService.usuariosActivosDesglose(pulse.period.from, pulse.period.to);
-    // Aperturas de la app (desde 2026-11-29) cruzadas con esos dos grupos.
+    // Aperturas de la app (desde 2026-11-28) cruzadas con esos dos grupos.
     // Si falla, el export sale sin este bloque (app_opens: null) en vez de dar 500.
     const aperturas = await AdminService.aperturasApp(pulse.period.from, pulse.period.to).catch((err) => {
       logger.error('[Agent] Error calculando aperturas de la app:', err);

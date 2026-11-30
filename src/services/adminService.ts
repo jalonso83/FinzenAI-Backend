@@ -1078,10 +1078,10 @@ export class AdminService {
     return { conAccionPropia, soloAutomatico, activos: conAccionPropia + soloAutomatico };
   }
 
-  // ─── APERTURAS DE LA APP (desde 2026-11-29) ──────────────
+  // ─── APERTURAS DE LA APP (desde 2026-11-28) ──────────────
   // Tabla app_open_days: una fila por usuario y día RD con al menos una
   // apertura (arranque en frío; volver desde segundo plano no cuenta).
-  static readonly APERTURAS_DESDE = '2026-11-29';
+  static readonly APERTURAS_DESDE = '2026-11-28';
 
   /**
    * Aperturas del período, en total y cruzadas con los dos grupos de activos.
@@ -1565,7 +1565,7 @@ export class AdminService {
         soloAutomatico: activeUsersWithTx.soloAutomatico,
       },
       activeUsersDefinitionSince: AdminService.ACTIVOS_DEFINICION_DESDE,
-      // Aperturas de la app (desde 2026-11-29), cruzadas con los grupos de activos.
+      // Aperturas de la app (desde 2026-11-28), cruzadas con los grupos de activos.
       // Si la medición falla, se omite (la landing lo trata como opcional) en vez de tumbar la pestaña.
       appOpens: await AdminService.aperturasApp(from, to).catch((err) => {
         logger.error('[Admin] Error calculando aperturas de la app:', err);

@@ -142,7 +142,7 @@ export const getFeatures = async (req: Request, res: Response) => {
  * Señal de entrada para el experimento H10 (onboarding no bloqueante): la variante
  * entra SIN completar onboarding, así que onboardingCompleted no sirve como señal.
  * Idempotente: solo escribe si firstAppEntryAt está en NULL (no pisa la primera vez).
- * Desde 2026-11-29 además suma la apertura del día en app_open_days (métrica de
+ * Desde 2026-11-28 además suma la apertura del día en app_open_days (métrica de
  * aperturas por usuario; ver AdminService.aperturasApp).
  */
 export const markAppEntered = async (req: Request, res: Response) => {
