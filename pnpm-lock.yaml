@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@breezystack/lamejs':
+        specifier: ^1.2.7
+        version: 1.2.7
       '@prisma/client':
         specifier: ^5.7.1
         version: 5.22.0(prisma@5.22.0)
@@ -32,6 +35,9 @@ importers:
       '@types/node-cron':
         specifier: ^3.0.11
         version: 3.0.11
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
       axios:
         specifier: ^1.6.2
         version: 1.10.0
@@ -79,7 +85,7 @@ importers:
         version: 3.0.3
       openai:
         specifier: ^5.8.2
-        version: 5.8.2(ws@8.20.0)(zod@3.23.8)
+        version: 5.8.2(ws@8.23.4)(zod@3.23.8)
       prisma:
         specifier: ^5.7.1
         version: 5.22.0
@@ -95,6 +101,9 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.8.3
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
     devDependencies:
       '@types/decimal.js':
         specifier: ^7.4.3
@@ -118,6 +127,9 @@ packages:
   '@babel/helper-validator-identifier@7.28.5':
     resolution: {integrity: sha512-qSs4ifwzKJSV39ucNjsvc6WVHs6b7S03sOh2OcHF9UHfVPqWWALUsNUVzhSBiItjRZoLHx7nIarVjqKVusUZ1Q==}
     engines: {node: '>=6.9.0'}
+
+  '@breezystack/lamejs@1.2.7':
+    resolution: {integrity: sha512-6wc7ck65ctA75Hq7FYHTtTvGnYs6msgdxiSUICQ+A01nVOWg6rqouZB8IdyteRlfpYYiFovkf67dIeOgWIUzTA==}
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -517,6 +529,9 @@ packages:
 
   '@types/tough-cookie@4.0.5':
     resolution: {integrity: sha512-/Ad8+nIOV7Rl++6f1BdKxFSMgmoqEoYbHRpPcx3JEfv8VRsQe9Z4mCXeJBzxs7mbHY/XOZZuXlRNfhpVPbs6ZA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@types/yauzl@2.10.3':
     resolution: {integrity: sha512-oJoftv0LSuaDZE3Le4DbKX+KS9G36NzOeSap90UIK0yMA/NhKJhqlSGtNDORNRaIbQfzjXDrQa0ytJ6mNRGz/Q==}
@@ -1821,8 +1836,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.20.0:
-    resolution: {integrity: sha512-sAt8BhgNbzCtgGbt2OxmpuryO63ZoDk/sqaB/znQm94T4fCEsy/yV+7CdC1kJhOU9lboAEU7R3kquuycDoibVA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -1875,6 +1890,8 @@ snapshots:
       picocolors: 1.1.1
 
   '@babel/helper-validator-identifier@7.28.5': {}
+
+  '@breezystack/lamejs@1.2.7': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -2275,6 +2292,10 @@ snapshots:
 
   '@types/tough-cookie@4.0.5':
     optional: true
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 20.19.4
 
   '@types/yauzl@2.10.3':
     dependencies:
@@ -3283,9 +3304,9 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  openai@5.8.2(ws@8.20.0)(zod@3.23.8):
+  openai@5.8.2(ws@8.23.4)(zod@3.23.8):
     optionalDependencies:
-      ws: 8.20.0
+      ws: 8.23.4
       zod: 3.23.8
 
   p-limit@3.1.0:
@@ -3404,7 +3425,7 @@ snapshots:
       debug: 4.4.1(supports-color@5.5.0)
       devtools-protocol: 0.0.1367902
       typed-query-selector: 2.12.2
-      ws: 8.20.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -3784,7 +3805,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.20.0: {}
+  ws@8.23.4: {}
 
   xtend@4.0.2: {}
 

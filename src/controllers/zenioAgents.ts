@@ -1254,7 +1254,13 @@ export const chatWithZenioAgents = async (req: Request, res: Response) => {
         compartidoContext = `${reglas}${datos}`;
       }
     }
-    const dynamicInstructions = `${agentPrompt}${dateContext}${categoriesContext}${compartidoContext}`;
+    // En una conversación que ya empezó, el recordatorio educativo ya se dio:
+    // sin esta nota el modelo lo repetía en cada respuesta.
+    const conversacionEnCurso = typeof incomingThreadId === 'string' && incomingThreadId.length > 0;
+    const avisoYaDado = conversacionEnCurso
+      ? '\n\nCONVERSACIÓN EN CURSO: ya diste el recordatorio de que eres una herramienta educativa; NO lo repitas ni vuelvas a saludar. El aviso de inversiones dalo solo si todavía no lo diste en esta conversación.'
+      : '';
+    const dynamicInstructions = `${agentPrompt}${dateContext}${categoriesContext}${compartidoContext}${avisoYaDado}`;
     // Quien no comparte nada no ve las herramientas de compartidos.
     const agentTools = agentType === 'asistente' && !compartidoContext ? ASISTENTE_TOOLS_BASE : agentToolsBase;
 

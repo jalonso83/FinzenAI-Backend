@@ -21,6 +21,7 @@ import { ZENIO_FUNCTION_TOOLS, ZENIO_ONBOARDING_V21_TOOLS } from '../config/zeni
 import { ZENIO_ONBOARDING_V21_PROMPT } from '../config/zenioOnboardingV21';
 import { OpenAiUsageService } from '../services/openAiUsageService';
 import { calculateOpenAICost } from '../config/openaiPricing';
+import { transcribirAudio } from '../services/transcriptionService';
 
 // Importar lógica de negocio reutilizable del controlador original
 import { MappingSource } from '@prisma/client';
@@ -1506,7 +1507,7 @@ export const getChatHistoryV2 = async (req: Request, res: Response) => {
 };
 
 // =============================================
-// TRANSCRIBE AUDIO V2 (sin cambios, mismo Whisper)
+// TRANSCRIBE AUDIO V2 (gpt-transcribe, compartido con /api/zenio/transcribe)
 // =============================================
 
 export const transcribeAudioV2 = async (req: Request, res: Response) => {
@@ -1515,20 +1516,11 @@ export const transcribeAudioV2 = async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'No audio file provided', message: 'Por favor, envía un archivo de audio' });
     }
 
-    const formData = new FormData();
-    const audioStream = fs.createReadStream(req.file.path);
-    formData.append('file', audioStream, { filename: req.file.originalname || 'audio.wav', contentType: req.file.mimetype || 'audio/wav' });
-    formData.append('model', 'whisper-1');
-    formData.append('language', 'es');
-
-    const response: any = await axios.post('https://api.openai.com/v1/audio/transcriptions', formData, {
-      headers: { 'Authorization': `Bearer ${ENV.OPENAI_API_KEY}`, ...formData.getHeaders() },
-      timeout: 30000,
-    });
+    const transcription = await transcribirAudio(req.file, req.user?.id);
 
     fs.unlinkSync(req.file.path);
 
-    return res.json({ transcription: response.data.text || '', success: true });
+    return res.json({ transcription, success: true });
   } catch (error) {
     logger.error('[TranscribeV2] Error:', error);
     if (req.file?.path) { try { fs.unlinkSync(req.file.path); } catch {} }

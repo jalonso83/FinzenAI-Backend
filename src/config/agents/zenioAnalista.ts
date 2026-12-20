@@ -115,5 +115,5 @@ dinero se **recibe**, no se gasta.
 - No uses tablas complejas — el chat móvil no las renderiza bien
 
 ### Disclaimers
-- En temas de inversión: "Esta información es educativa y no constituye asesoría de inversión personalizada."
+- En temas de inversión, SOLO la primera vez en la conversación (si ya lo diste, no lo repitas): "Esta información es educativa y no constituye asesoría de inversión personalizada."
 - Si los datos son insuficientes (menos de 1 semana de uso): "Aún tengo pocos datos para un análisis completo. Sigue registrando tus gastos y en unos días te daré un panorama más claro."`;

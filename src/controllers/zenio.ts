@@ -13,6 +13,7 @@ import { recalculateBudgets } from '../services/budgetService';
 import { logger } from '../utils/logger';
 import { OpenAiUsageService } from '../services/openAiUsageService';
 import { calculateOpenAICost } from '../config/openaiPricing';
+import { transcribirAudio } from '../services/transcriptionService';
 
 import { crearPresupuestoSinSolapar, PresupuestoSolapadoError } from '../services/budgetService';
 import { validarCategoria } from '../utils/validarCategoria';
@@ -3216,7 +3217,7 @@ export const createGoalFromZenio = async (req: Request, res: Response) => {
   }
 };
 
-// Función para transcribir audio usando OpenAI Whisper
+// Función para transcribir audio (gpt-transcribe, compartido con /api/zenio/v2/transcribe)
 export const transcribeAudio = async (req: Request, res: Response) => {
   try {
     if (!req.file) {
@@ -3226,44 +3227,10 @@ export const transcribeAudio = async (req: Request, res: Response) => {
       });
     }
 
-    // Crear FormData para Node.js
-    const formData = new FormData();
-    const audioStream = fs.createReadStream(req.file.path);
-
-    formData.append('file', audioStream, {
-      filename: req.file.originalname || 'audio.wav',
-      contentType: req.file.mimetype || 'audio/wav'
-    });
-    formData.append('model', 'whisper-1');
-    formData.append('language', 'es');
-
-    // Usar axios en lugar de fetch para Node.js
-    const response: any = await axios.post<{ text: string }>('https://api.openai.com/v1/audio/transcriptions', formData, {
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        ...formData.getHeaders()
-      },
-      timeout: 30000
-    });
+    const transcription = await transcribirAudio(req.file, req.user?.id);
 
     // Limpiar archivo temporal
     fs.unlinkSync(req.file.path);
-
-    const transcription = response.data.text || '';
-
-    // Log OpenAI usage - Whisper se cobra por duración (aproximadamente basado en archivo)
-    const userId = req.user?.id;
-    if (userId && req.file) {
-      // Estimar duración en minutos basado en tamaño del archivo (aproximación)
-      const estimatedDurationMinutes = Math.ceil(req.file.size / 16000); // ~16KB por segundo
-      OpenAiUsageService.logUsageAsync({
-        userId,
-        feature: 'zenio_transcription',
-        model: 'whisper-1',
-        durationMinutes: estimatedDurationMinutes,
-        status: 'success',
-      });
-    }
 
     return res.json({
       transcription,

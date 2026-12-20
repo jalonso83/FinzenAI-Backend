@@ -6,11 +6,12 @@ import Decimal from 'decimal.js';
 export interface LogUsageParams {
   userId: string;
   feature: string; // 'zenio', 'email_parser', 'tip_engine', 'weekly_report', 'tts', 'whisper'
-  model: string; // 'gpt-5.4-mini', 'whisper-1', 'gpt-4o-mini-tts'
+  model: string; // 'gpt-5.4-mini', 'gpt-transcribe', 'gpt-realtime-2.1-mini'
   inputTokens?: number;
   outputTokens?: number;
   durationMinutes?: number;
   characters?: number;
+  cost?: number; // Costo ya calculado (modelos que no cobran por un solo precio de entrada/salida)
   status: 'success' | 'error';
   errorMessage?: string;
   conversationId?: string;
@@ -25,7 +26,7 @@ export class OpenAiUsageService {
    * Se acumula en memoria y se procesa cada 5 minutos
    */
   static logUsageAsync(params: LogUsageParams): void {
-    const cost = calculateOpenAICost(
+    const cost = params.cost ?? calculateOpenAICost(
       params.model,
       params.inputTokens,
       params.outputTokens,

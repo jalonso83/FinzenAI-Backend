@@ -1,5 +1,5 @@
 /**
- * Ruta de Text-to-Speech con OpenAI (tts-1, voz fable)
+ * Ruta de Text-to-Speech con OpenAI (gpt-realtime-2.1-mini, voz cedar)
  * POST /api/tts/generate — genera audio a partir de texto
  */
 
@@ -93,7 +93,7 @@ router.get('/status', authenticateToken, async (_req: Request, res: Response) =>
   return res.json({
     available: openAiTtsService.isAvailable(),
     provider: 'openai',
-    voice: 'fable',
+    voice: 'cedar',
   });
 });
 

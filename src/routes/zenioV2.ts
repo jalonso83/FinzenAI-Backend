@@ -55,7 +55,7 @@ router.post('/onboarding', apiLimiter, saveOnboarding);
 router.get('/ant-expense-config', apiLimiter, getAntExpenseConfig);
 router.get('/ant-expense-analysis', strictApiLimiter, analyzeAntExpenses);
 
-// Ruta para transcribir audio con Whisper
+// Ruta para transcribir audio
 router.post('/transcribe', strictApiLimiter, upload.single('audio'), transcribeAudioV2);
 
 export default router;

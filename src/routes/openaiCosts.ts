@@ -28,8 +28,8 @@ const FEATURE_DISPLAY_NAMES: Record<string, string> = {
 // Modelos canónicos. Se muestran siempre, aunque tengan costo $0.
 const KNOWN_MODELS = [
   'gpt-5.4-mini',
-  'whisper-1',
-  'gpt-4o-mini-tts',
+  'gpt-transcribe',
+  'gpt-realtime-2.1-mini',
 ];
 
 function getDisplayName(technicalName: string): string {
