@@ -53,6 +53,17 @@ function leerCabecera(ruta: string): Buffer {
   }
 }
 
+/**
+ * El modelo no conoce el nombre "Zenio" y lo escribe como lo oye ("Senio",
+ * "Cenio", "Xenio", "Senyo"...). Se corrige en el texto. "genio" y "senior" son
+ * palabras reales y no se tocan.
+ */
+const RE_NOMBRE_ZENIO = /(?<![\p{L}\d])[szcx]en(?:io|ío|yo)(?![\p{L}\d])/giu;
+
+export function corregirNombreZenio(texto: string): string {
+  return texto.replace(RE_NOMBRE_ZENIO, 'Zenio');
+}
+
 async function pedirTranscripcion(file: ArchivoAudio, modelo: string, nombre: string, mime: string): Promise<any> {
   const formData = new FormData();
   formData.append('file', fs.createReadStream(file.path), { filename: nombre, contentType: mime });
@@ -115,5 +126,5 @@ export async function transcribirAudio(file: ArchivoAudio, userId?: string): Pro
     logger.log('[Transcribe] Sin userId: uso no registrado');
   }
 
-  return response.data?.text || '';
+  return corregirNombreZenio(response.data?.text || '');
 }
